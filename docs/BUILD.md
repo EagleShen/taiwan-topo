@@ -139,3 +139,29 @@ before and one after a change, in the build image, and compare them:
 
 A pure refactor leaves nothing; differences a change should make are let
 through with `--allow REGEX`.
+
+## Checks (CI)
+
+`.github/workflows/ci.yml` runs on every push and pull request. None of it
+needs the build image or a download, so each check also runs on a plain
+machine with GNU make and Python 3.11 or later, from the repository root:
+
+    pip install -r tests/requirements.txt ruff shellcheck-py
+    ruff check .                       # Python tools: syntax errors, undefined names (ruff.toml)
+    shellcheck --severity=error tools/*.sh docker/build.sh osm_scripts/process_osm.sh
+    python3 -m pytest                  # tests/
+    tools/check-build-rules.sh         # make -n all / install for every suite
+    make legend_check                  # the legend builds; theme resources it covers
+
+The tests (tests/) cover what a change can break without a build:
+
+- `test_suites.py`: every suite has TARGETS, each Garmin suite has a MAPID,
+  no two suites share one, none reuses a retired MAPID, and every suite a
+  batch in `suites/batches.mk` names exists.
+- `test_generate_suite.py`: `tools/generate_suite.py` picks a free MAPID pair,
+  edits `suites/batches.mk`, and writes a region that make reads (in a copy
+  of the tree).
+- `test_taginfo.py`: `docs/taginfo.json` matches the tag mapping; after a
+  change to `osm_scripts/tag-mapping.xml`, run `make taginfo` and commit it.
+- `test_diff_build_rules.py`, `test_poi_filter_expressions.py`: those tools'
+  parsing, without make or osmium.

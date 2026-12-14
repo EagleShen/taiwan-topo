@@ -1,0 +1,5 @@
+# What the tests need on top of the standard library (CI: .github/workflows/ci.yml).
+# The build itself runs in the docker image (docker/), which these do not need.
+pytest
+# tools/generate_suite.py
+click

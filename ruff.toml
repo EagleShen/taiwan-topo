@@ -1,0 +1,19 @@
+# Lint for the Python tools (CI: .github/workflows/ci.yml; locally: ruff check).
+#
+# Only what is a bug wherever it shows up: syntax errors, undefined names,
+# comparisons and statements Python cannot mean (E9, F63, F7, F82). Style rules
+# are left out: the tools grew over years in several styles, and a style pass
+# belongs in a change of its own. Widen `select` one rule at a time.
+target-version = "py313"
+extend-exclude = [
+    # third-party code kept as shipped
+    "tools/poi_converter-*",
+    "tools/osmosis-*",
+    "tools/mkgmap-*",
+    "tools/splitter-*",
+    "tools/osmconvert-*",
+    "tools/jmc-*",
+]
+
+[lint]
+select = ["E9", "F63", "F7", "F82"]

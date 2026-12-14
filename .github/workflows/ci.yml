@@ -1,0 +1,79 @@
+# Checks that run in a few minutes on every push and pull request, without the
+# build image or any download: a full map build needs the docker image
+# (docker/) and gigabytes of OSM and elevation data, so it stays out of CI.
+#
+#   lint         ruff (ruff.toml) on the Python tools, shellcheck on the scripts
+#   tests        pytest (tests/): the suite generator, the suites' MAPIDs and
+#                batches, diff-build-rules.py, poi-filter-expressions.py, and
+#                docs/taginfo.json against the tag mapping
+#   build-rules  make -n all / install for every suite
+#                (tools/check-build-rules.sh) and the legend coverage check
+#
+# Each job runs the same commands as locally; see "Checks" in docs/BUILD.md.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.13"
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install linters
+        run: python -m pip install ruff==0.17.7 shellcheck-py==0.11.0.1
+      - name: ruff
+        run: ruff check --output-format=github .
+      - name: shellcheck (errors only)
+        run: |
+          shellcheck --severity=error \
+            docker/build.sh osm_scripts/process_osm.sh tools/*.sh \
+            tools/docker-build tools/docker-make tools/preview-server
+
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install test dependencies
+        run: python -m pip install -r tests/requirements.txt
+      - name: pytest
+        run: python -m pytest
+
+  build-rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: make -n for every suite
+        run: tools/check-build-rules.sh build-rules.txt
+      - name: Keep the dump for a look
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-rules
+          path: build-rules.txt
+      - name: Legend coverage
+        run: make legend_check BUILD_DIR="$RUNNER_TEMP/legend"
